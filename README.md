@@ -1,3 +1,5 @@
+> Test repository for an AI agent. Not maintained. Upstream: pallets/itsdangerous.
+
 <div align="center"><img src="https://raw.githubusercontent.com/pallets/itsdangerous/refs/heads/stable/docs/_static/itsdangerous-name.svg" alt="" height="150"></div>
 
 # ItsDangerous
