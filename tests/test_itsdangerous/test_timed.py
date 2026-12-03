@@ -31,7 +31,8 @@ class TestTimestampSigner(FreezeMixin, TestSigner):
     def signer_factory(self):
         return partial(TimestampSigner, secret_key="secret-key")
 
-    def test_max_age(self, signer, ts, freeze):
+    def test_expires_after_max_age(self, signer, ts, freeze):
+        """Reject signed values older than max_age, without a grace period."""
         signed = signer.sign("value")
         freeze.tick()
         assert signer.unsign(signed, max_age=10) == b"value"
@@ -98,7 +99,8 @@ class TestTimedSerializer(FreezeMixin, TestSerializer):
     def serializer_factory(self):
         return partial(TimedSerializer, secret_key="secret_key")
 
-    def test_max_age(self, serializer, value, ts, freeze):
+    def test_expires_after_max_age(self, serializer, value, ts, freeze):
+        """Reject signed values older than max_age, without a grace period."""
         signed = serializer.dumps(value)
         freeze.tick()
         assert serializer.loads(signed, max_age=10) == value
