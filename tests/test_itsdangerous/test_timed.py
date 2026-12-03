@@ -35,7 +35,7 @@ class TestTimestampSigner(FreezeMixin, TestSigner):
         signed = signer.sign("value")
         freeze.tick()
         assert signer.unsign(signed, max_age=10) == b"value"
-        freeze.tick(timedelta(seconds=11))
+        freeze.tick(timedelta(seconds=10))
 
         with pytest.raises(SignatureExpired) as exc_info:
             signer.unsign(signed, max_age=10)
@@ -102,7 +102,7 @@ class TestTimedSerializer(FreezeMixin, TestSerializer):
         signed = serializer.dumps(value)
         freeze.tick()
         assert serializer.loads(signed, max_age=10) == value
-        freeze.tick(timedelta(seconds=11))
+        freeze.tick(timedelta(seconds=10))
 
         with pytest.raises(SignatureExpired) as exc_info:
             serializer.loads(signed, max_age=10)
