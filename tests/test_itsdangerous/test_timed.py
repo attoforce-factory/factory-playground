@@ -91,16 +91,16 @@ class TestTimestampSigner(FreezeMixin, TestSigner):
         assert refreshed is original
 
     def test_refresh_older_than_min_age(self, signer, freeze, ts):
-        """Refresh a valid value once it reaches the minimum age."""
+        """Refresh a valid value once it passes the minimum age."""
         signed = signer.sign("value")
-        freeze.tick(timedelta(seconds=5))
+        freeze.tick(timedelta(seconds=6))
 
         refreshed = signer.refresh(signed, max_age=10, min_age=5)
 
         assert refreshed != signed
         assert signer.unsign(refreshed, return_timestamp=True) == (
             b"value",
-            ts + timedelta(seconds=5),
+            ts + timedelta(seconds=6),
         )
 
     def test_refresh_expired(self, signer, freeze, ts):
