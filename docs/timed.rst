@@ -21,6 +21,25 @@ than a given age.
       ...
     itsdangerous.exc.SignatureExpired: Signature age 15 > 5 seconds
 
+To check the remaining lifetime without raising for an expired signature, use
+:meth:`TimestampSigner.remaining`. It returns the number of seconds until the
+signature reaches the given ``max_age``, or a negative value once ``max_age``
+has passed. A return value of zero means the signature has reached ``max_age``.
+
+.. code-block:: python
+
+    string = s.sign("foo")
+    s.remaining(string, max_age=10)
+    10
+
+    # After 10 seconds:
+    s.remaining(string, max_age=10)
+    0
+
+    # After 11 seconds:
+    s.remaining(string, max_age=10)
+    -1
+
 .. autoclass:: TimestampSigner
     :members:
 
