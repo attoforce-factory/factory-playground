@@ -1,3 +1,4 @@
+import hashlib
 from datetime import datetime
 from datetime import timedelta
 from datetime import timezone
@@ -14,6 +15,7 @@ from itsdangerous.exc import SignatureExpired
 from itsdangerous.signer import Signer
 from itsdangerous.timed import TimedSerializer
 from itsdangerous.timed import TimestampSigner
+from itsdangerous.url_safe import URLSafeSerializerMixin
 from test_itsdangerous.test_serializer import TestSerializer
 from test_itsdangerous.test_signer import TestSigner
 
@@ -90,17 +92,30 @@ class TestTimestampSigner(FreezeMixin, TestSigner):
 
         assert refreshed is original
 
-    def test_refresh_older_than_min_age(self, signer, freeze, ts):
-        """Refresh a valid value once it passes the minimum age."""
+    @pytest.mark.parametrize("age", (5, 6))
+    def test_refresh_reaches_min_age(self, signer, freeze, ts, age):
+        """Refresh a valid value once it reaches or passes the minimum age."""
         signed = signer.sign("value")
-        freeze.tick(timedelta(seconds=6))
+        freeze.tick(timedelta(seconds=age))
 
         refreshed = signer.refresh(signed, max_age=10, min_age=5)
 
         assert refreshed != signed
         assert signer.unsign(refreshed, return_timestamp=True) == (
             b"value",
-            ts + timedelta(seconds=6),
+            ts + timedelta(seconds=age),
+        )
+
+    def test_refresh_at_max_age(self, signer, freeze, ts):
+        """Allow a value that has reached but not passed the maximum age."""
+        signed = signer.sign("value")
+        freeze.tick(timedelta(seconds=10))
+
+        refreshed = signer.refresh(signed, max_age=10)
+
+        assert signer.unsign(refreshed, max_age=10, return_timestamp=True) == (
+            b"value",
+            ts + timedelta(seconds=10),
         )
 
     def test_refresh_expired(self, signer, freeze, ts):
@@ -222,6 +237,21 @@ class TestTimedSerializer(FreezeMixin, TestSerializer):
         with pytest.raises(BadSignature):
             serializer_factory(salt="other").loads(refreshed)
 
+    def test_refresh_preserves_raw_payload(self, serializer, freeze):
+        """Re-sign the original serialized bytes without re-serializing them."""
+        raw_json = b'{ "id" : 42 }'
+        raw_payload = (
+            base64_encode(raw_json)
+            if isinstance(serializer, URLSafeSerializerMixin)
+            else raw_json
+        )
+        signed = serializer.make_signer().sign(raw_payload)
+        freeze.tick()
+
+        refreshed = serializer.refresh(signed, max_age=10)
+
+        assert serializer.make_signer().unsign(refreshed) == raw_payload
+
     @pytest.mark.parametrize("input_type", (str, bytes))
     def test_refresh_younger_than_min_age(self, serializer, value, freeze, input_type):
         """Return the original serialized input below the minimum age."""
@@ -233,6 +263,32 @@ class TestTimedSerializer(FreezeMixin, TestSerializer):
 
         assert refreshed is original
 
+    @pytest.mark.parametrize("age", (5, 6))
+    def test_refresh_reaches_min_age(self, serializer, value, freeze, ts, age):
+        """Refresh a serialized value at or beyond the minimum age."""
+        signed = serializer.dumps(value)
+        freeze.tick(timedelta(seconds=age))
+
+        refreshed = serializer.refresh(signed, max_age=10, min_age=5)
+
+        assert refreshed != signed
+        assert serializer.loads(refreshed, return_timestamp=True) == (
+            value,
+            ts + timedelta(seconds=age),
+        )
+
+    def test_refresh_at_max_age(self, serializer, value, freeze, ts):
+        """Allow a serialized value at the maximum age boundary."""
+        signed = serializer.dumps(value)
+        freeze.tick(timedelta(seconds=10))
+
+        refreshed = serializer.refresh(signed, max_age=10)
+
+        assert serializer.loads(refreshed, max_age=10, return_timestamp=True) == (
+            value,
+            ts + timedelta(seconds=10),
+        )
+
     def test_refresh_key_rotation(self, value, freeze):
         """Refresh a serialized payload with the newest secret key."""
         old_serializer = TimedSerializer("old")
@@ -243,6 +299,26 @@ class TestTimedSerializer(FreezeMixin, TestSerializer):
         refreshed = new_serializer.refresh(signed, max_age=10)
 
         assert TimedSerializer("new").loads(refreshed, max_age=10) == value
+        with pytest.raises(BadTimeSignature):
+            old_serializer.loads(refreshed)
+
+    def test_refresh_fallback_signer(self, value, freeze):
+        """Verify a fallback configuration but sign with the primary one."""
+        old_serializer = TimedSerializer(
+            "old", signer_kwargs={"digest_method": hashlib.sha256}
+        )
+        new_serializer = TimedSerializer(
+            ["old", "new"],
+            signer_kwargs={"digest_method": hashlib.sha1},
+            fallback_signers=[{"digest_method": hashlib.sha256}],
+        )
+        signed = old_serializer.dumps(value)
+        freeze.tick()
+
+        refreshed = new_serializer.refresh(signed, max_age=10)
+
+        primary = TimedSerializer("new", signer_kwargs={"digest_method": hashlib.sha1})
+        assert primary.loads(refreshed, max_age=10) == value
         with pytest.raises(BadTimeSignature):
             old_serializer.loads(refreshed)
 
