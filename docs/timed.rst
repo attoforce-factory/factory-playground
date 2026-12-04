@@ -23,18 +23,22 @@ than a given age.
 
 To check the remaining lifetime without raising for an expired signature, use
 :meth:`TimestampSigner.remaining`. It returns the number of seconds until the
-signature expires for the given ``max_age``, or a negative value if it is
-already expired. A return value of zero means the signature is still valid for
-the current second.
+signature reaches the given ``max_age``, or a negative value once ``max_age``
+has passed. A return value of zero means the signature has reached ``max_age``.
 
 .. code-block:: python
 
-    s.remaining(string, max_age=5)
-    6
+    string = s.sign("foo")
+    s.remaining(string, max_age=10)
+    10
 
-The countdown matches :meth:`TimestampSigner.unsign`: a signature is valid
-through ``max_age + 1`` seconds, so the value immediately after signing is
-``max_age + 1``.
+    # After 10 seconds:
+    s.remaining(string, max_age=10)
+    0
+
+    # After 11 seconds:
+    s.remaining(string, max_age=10)
+    -1
 
 .. autoclass:: TimestampSigner
     :members:
