@@ -42,6 +42,28 @@ class TestTimestampSigner(FreezeMixin, TestSigner):
 
         assert exc_info.value.date_signed == ts
 
+    def test_remaining_matches_unsign_expiry(self, signer, freeze):
+        """Return zero on the last valid second, then negative once expired."""
+        signed = signer.sign("value")
+        assert signer.remaining(signed, max_age=10) == 11
+
+        freeze.tick(timedelta(seconds=11))
+        assert signer.remaining(signed, max_age=10) == 0
+        assert signer.unsign(signed, max_age=10) == b"value"
+
+        freeze.tick()
+        assert signer.remaining(signed, max_age=10) == -1
+
+        with pytest.raises(SignatureExpired):
+            signer.unsign(signed, max_age=10)
+
+    def test_remaining_rejects_invalid_signature(self, signer):
+        """Validate the signature instead of returning a remaining lifetime."""
+        signed = signer.sign("my string").replace(b"my", b"other", 1)
+
+        with pytest.raises(BadTimeSignature):
+            signer.remaining(signed, max_age=10)
+
     def test_return_timestamp(self, signer, ts):
         signed = signer.sign("value")
         assert signer.unsign(signed, return_timestamp=True) == (b"value", ts)

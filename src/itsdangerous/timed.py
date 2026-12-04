@@ -157,6 +157,18 @@ class TimestampSigner(Signer):
 
         return value
 
+    def remaining(self, signed_value: str | bytes, max_age: int) -> int:
+        """Return the seconds until the signature expires for ``max_age``.
+
+        Returns a negative value if the signature is already expired. The
+        signature and timestamp are validated without raising for expiry.
+
+        .. versionadded:: 2.3
+        """
+        _, timestamp = self.unsign(signed_value, return_timestamp=True)
+        age = self.get_timestamp() - int(timestamp.timestamp())
+        return max_age - age + 1
+
     def validate(self, signed_value: str | bytes, max_age: int | None = None) -> bool:
         """Only validates the given signed value. Returns ``True`` if
         the signature exists and is valid."""
