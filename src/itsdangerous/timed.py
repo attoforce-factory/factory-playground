@@ -169,6 +169,27 @@ class TimestampSigner(Signer):
         age = self.get_timestamp() - int(timestamp.timestamp())
         return max_age - age
 
+    @t.overload
+    def refresh(
+        self,
+        signed_value: str | bytes,
+        max_age: int,
+        min_age: None = None,
+    ) -> bytes: ...
+
+    @t.overload
+    def refresh(
+        self, signed_value: bytes, max_age: int, min_age: int | None
+    ) -> bytes: ...
+
+    @t.overload
+    def refresh(
+        self,
+        signed_value: str | bytes,
+        max_age: int,
+        min_age: int | None,
+    ) -> str | bytes: ...
+
     def refresh(
         self,
         signed_value: str | bytes,
@@ -215,6 +236,27 @@ class TimedSerializer(Serializer[_TSerialized]):
         self, salt: str | bytes | None = None
     ) -> cabc.Iterator[TimestampSigner]:
         return t.cast("cabc.Iterator[TimestampSigner]", super().iter_unsigners(salt))
+
+    @t.overload
+    def refresh(
+        self,
+        s: str | bytes,
+        max_age: int,
+        min_age: None = None,
+    ) -> _TSerialized: ...
+
+    @t.overload
+    def refresh(
+        self, s: _TSerialized, max_age: int, min_age: int | None
+    ) -> _TSerialized: ...
+
+    @t.overload
+    def refresh(
+        self,
+        s: str | bytes,
+        max_age: int,
+        min_age: int | None,
+    ) -> str | bytes: ...
 
     def refresh(
         self,
